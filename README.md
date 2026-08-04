@@ -18,7 +18,7 @@ Flutter project:
 
 ```sh
 cd /path/to/your_flutter_app
-npx --yes github:YOUR_GITHUB_USER/flutter-fastlane-setup
+npx --yes github:sooryx/flutter-fastlane-setup
 ```
 
 After you publish to npm:
@@ -116,26 +116,15 @@ Requires: Flutter SDK, Ruby + Bundler, Xcode (iOS), JDK 17 (Android).
 
 ## Publishing this package to GitHub
 
-1. Create empty repo `flutter-fastlane-setup` on GitHub.
-2. Copy **only** the contents of this directory to that repo root:
+Already published: https://github.com/sooryx/flutter-fastlane-setup
 
-   ```sh
-   cd packages/flutter-fastlane-setup
-   # edit package.json → repository.url
-   git init
-   git add .
-   git commit -m "chore: initial flutter-fastlane-setup"
-   git remote add origin git@github.com:YOUR_USER/flutter-fastlane-setup.git
-   git push -u origin main
-   ```
+Consumers:
 
-3. Consumers run:
+```sh
+npx --yes github:sooryx/flutter-fastlane-setup
+```
 
-   ```sh
-   npx --yes github:YOUR_USER/flutter-fastlane-setup
-   ```
-
-Optional: `npm publish` after setting a unique package name / scope.
+Optional later: `npm publish` under the same package name / a scope.
 
 ## Credential setup (one-time)
 
