@@ -18,7 +18,7 @@ From your Flutter project root — **no npx**, only Node 18+:
 curl -fsSL https://raw.githubusercontent.com/sooryx/flutter-fastlane-setup/main/install.sh | bash
 ```
 
-Or download a local script (same pattern as `dev-cleanup.sh`):
+Or download a local script :
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/sooryx/flutter-fastlane-setup/main/install.sh \
