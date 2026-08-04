@@ -12,14 +12,14 @@ Also drops a root `Makefile`, interactive `scripts/distribute_menu.sh`, and opti
 
 ## Run with npx (recommended)
 
-Push **this package folder** as the root of a GitHub repo (contents of
-`packages/flutter-fastlane-setup/`, not the whole Flutter app), then from any
-Flutter project:
+From any Flutter project root:
 
 ```sh
 cd /path/to/your_flutter_app
 npx --yes github:sooryx/flutter-fastlane-setup
 ```
+
+Repo: https://github.com/sooryx/flutter-fastlane-setup
 
 After you publish to npm:
 
@@ -27,7 +27,7 @@ After you publish to npm:
 npx --yes flutter-fastlane-setup
 ```
 
-### Local test (before publish)
+### Local test
 
 ```sh
 # from this package directory
