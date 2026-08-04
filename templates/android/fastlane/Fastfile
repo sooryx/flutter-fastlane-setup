@@ -1,0 +1,200 @@
+default_platform(:android)
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def repo_root
+  @repo_root ||= begin
+    dir = Dir.pwd
+    dir = File.expand_path("..", dir) until File.exist?(File.join(dir, "pubspec.yaml")) || dir == "/"
+    UI.user_error!("Could not find the Flutter project root (no pubspec.yaml above #{Dir.pwd})") if dir == "/"
+    dir
+  end
+end
+
+def flutter(*args)
+  Dir.chdir(repo_root) { sh("flutter", *args) }
+end
+
+def pubspec_version_name
+  pubspec = File.read(File.join(repo_root, "pubspec.yaml"))
+  name = pubspec[/^version:\s*([0-9]+(?:\.[0-9]+)*)/, 1]
+  UI.user_error!("Could not parse `version:` from pubspec.yaml") if name.nil?
+  name
+end
+
+def resolve_build_number
+  from_env = ENV["BUILD_NUMBER"].to_s.strip
+  return from_env unless from_env.empty?
+
+  Dir.chdir(repo_root) { `git rev-list --count HEAD`.strip }
+end
+
+def resolve_release_notes
+  notes = ENV["RELEASE_NOTES"].to_s.strip
+  return notes unless notes.empty?
+
+  file = ENV["RELEASE_NOTES_FILE"].to_s.strip
+  return File.read(file).strip if !file.empty? && File.exist?(file)
+
+  Dir.chdir(repo_root) { `git log -1 --pretty=%B`.strip }
+end
+
+def resolve_app_env
+  raw = ENV["APP_ENV"].to_s.strip.downcase
+  raw = "staging" if raw.empty? || raw == "stage"
+  unless %w[dev staging uat prod].include?(raw)
+    UI.user_error!("APP_ENV must be one of: dev, staging, uat, prod (got #{raw.inspect})")
+  end
+  raw
+end
+
+def release_notes_with_env
+  notes = resolve_release_notes
+  env = resolve_app_env
+  prefix = "[#{env}]"
+  notes.to_s.strip.empty? ? prefix : "#{prefix} #{notes}"
+end
+
+def firebase_credentials
+  path = ENV["GOOGLE_APPLICATION_CREDENTIALS"].to_s.strip
+  if path.empty?
+    UI.user_error!(
+      "GOOGLE_APPLICATION_CREDENTIALS is not set. Point it at the Firebase " \
+      "service-account JSON key (run npx flutter-fastlane-setup or copy .env.example)."
+    )
+  end
+  UI.user_error!("Service account key not found at #{path}") unless File.exist?(path)
+  path
+end
+
+# ---------------------------------------------------------------------------
+# Lanes
+# ---------------------------------------------------------------------------
+
+platform :android do
+  desc "Build a release APK and ship it to Firebase App Distribution"
+  lane :beta do
+    credentials = firebase_credentials
+    app_id = ENV["FIREBASE_ANDROID_APP_ID"].to_s.strip
+    UI.user_error!("FIREBASE_ANDROID_APP_ID is not set") if app_id.empty?
+
+    version_name = pubspec_version_name
+    build_number = resolve_build_number
+    app_env = resolve_app_env
+    UI.message("Building Android #{version_name} (#{build_number}) ENV=#{app_env}")
+
+    flutter("pub", "get")
+    flutter(
+      "build", "apk", "--release",
+      "--build-name=#{version_name}",
+      "--build-number=#{build_number}",
+      "--dart-define=ENV=#{app_env}"
+    )
+
+    apk = File.join(repo_root, "build", "app", "outputs", "flutter-apk", "app-release.apk")
+    UI.user_error!("Expected APK at #{apk} but it was not produced") unless File.exist?(apk)
+
+    groups = ENV["FIREBASE_TESTER_GROUPS"].to_s.strip
+    testers = ENV["FIREBASE_TESTERS"].to_s.strip
+    if groups.empty? && testers.empty?
+      UI.important(
+        "No FIREBASE_TESTER_GROUPS / FIREBASE_TESTERS set — uploading only. " \
+        "Testers won't get invited until you set a group *alias*."
+      )
+    else
+      UI.message("Distributing to groups=#{groups.inspect} testers=#{testers.inspect}")
+    end
+
+    begin
+      firebase_app_distribution(
+        app: app_id,
+        service_credentials_file: credentials,
+        android_artifact_type: "APK",
+        android_artifact_path: apk,
+        groups: groups.empty? ? nil : groups,
+        testers: testers.empty? ? nil : testers,
+        release_notes: release_notes_with_env
+      )
+    rescue => e
+      if e.message.to_s =~ /Invalid request|tester group|testers/i
+        UI.error(
+          "Upload may have succeeded but distributing to testers failed. " \
+          "Check FIREBASE_TESTER_GROUPS is the group *alias*. Current: #{groups.inspect}"
+        )
+      end
+      raise
+    end
+
+    UI.success("Uploaded #{version_name} (#{build_number}) ENV=#{app_env} to Firebase App Distribution")
+  end
+
+  desc "Check Firebase App Distribution credentials without building anything"
+  lane :verify do
+    credentials = firebase_credentials
+    app_id = ENV["FIREBASE_ANDROID_APP_ID"].to_s.strip
+    UI.user_error!("FIREBASE_ANDROID_APP_ID is not set") if app_id.empty?
+
+    release = firebase_app_distribution_get_latest_release(
+      app: app_id,
+      service_credentials_file: credentials
+    )
+
+    UI.success("Authenticated against Firebase app #{app_id}")
+    if release.nil?
+      UI.important("No releases yet — `fastlane android beta` would publish the first one.")
+    else
+      UI.success("Latest release: #{release[:displayVersion]} (#{release[:buildVersion]})")
+    end
+    UI.important("Next upload would be #{pubspec_version_name} (#{resolve_build_number}) ENV=#{resolve_app_env}")
+  end
+
+  desc "Build a release APK locally without uploading anything"
+  lane :build_only do
+    version_name = pubspec_version_name
+    build_number = resolve_build_number
+    app_env = resolve_app_env
+
+    flutter("pub", "get")
+    flutter(
+      "build", "apk", "--release",
+      "--build-name=#{version_name}",
+      "--build-number=#{build_number}",
+      "--dart-define=ENV=#{app_env}"
+    )
+
+    UI.success("APK ENV=#{app_env}: #{File.join(repo_root, 'build/app/outputs/flutter-apk/app-release.apk')}")
+  end
+
+  desc "[not enabled] Build an AAB and upload it to the Play Store internal track"
+  lane :playstore do
+    if ENV["PLAY_STORE_JSON_KEY"].to_s.strip.empty?
+      UI.user_error!(
+        "Play Store publishing is not configured yet. Set PLAY_STORE_JSON_KEY."
+      )
+    end
+
+    version_name = pubspec_version_name
+    build_number = resolve_build_number
+    app_env = resolve_app_env
+
+    flutter("pub", "get")
+    flutter(
+      "build", "appbundle", "--release",
+      "--build-name=#{version_name}",
+      "--build-number=#{build_number}",
+      "--dart-define=ENV=#{app_env}"
+    )
+
+    upload_to_play_store(
+      track: ENV["PLAY_STORE_TRACK"] || "internal",
+      aab: File.join(repo_root, "build", "app", "outputs", "bundle", "release", "app-release.aab"),
+      release_status: "draft",
+      skip_upload_apk: true,
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true
+    )
+  end
+end

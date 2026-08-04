@@ -1,0 +1,29 @@
+{
+  "name": "flutter-fastlane-setup",
+  "version": "1.0.0",
+  "description": "Scaffold Fastlane beta distribution (Firebase App Distribution + TestFlight) into a Flutter project",
+  "bin": {
+    "flutter-fastlane-setup": "./bin/flutter-fastlane-setup.js"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "templates",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "flutter",
+    "fastlane",
+    "firebase",
+    "testflight",
+    "distribution"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sooryx/flutter-fastlane-setup.git"
+  }
+}

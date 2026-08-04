@@ -1,0 +1,4 @@
+package_name(ENV["ANDROID_PACKAGE_NAME"] || "{{ANDROID_PACKAGE_NAME}}")
+
+# Only needed for the (not-yet-enabled) Play Store lanes.
+json_key_file(ENV["PLAY_STORE_JSON_KEY"]) unless ENV["PLAY_STORE_JSON_KEY"].to_s.empty?
