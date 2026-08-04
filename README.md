@@ -10,9 +10,33 @@ Scaffold **Fastlane beta distribution** into any Flutter project:
 
 Also drops a root `Makefile`, interactive `scripts/distribute_menu.sh`, and optional Slack notify helpers.
 
-## Run with npx (recommended)
+## Run with curl (one-liner, like dev-cleaner)
 
-From any Flutter project root:
+From your Flutter project root — **no npx**, only Node 18+:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/sooryx/flutter-fastlane-setup/main/install.sh | bash
+```
+
+Or download a local script (same pattern as `dev-cleanup.sh`):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/sooryx/flutter-fastlane-setup/main/install.sh \
+  -o flutter-fastlane-setup.sh && chmod +x flutter-fastlane-setup.sh && ./flutter-fastlane-setup.sh
+```
+
+Installer flags:
+
+| Flag | Meaning |
+| --- | --- |
+| `--refresh` | Ignore cache; re-download from GitHub |
+| `--skip-env` | Scaffold files only (forwarded to CLI) |
+| `--force` | Overwrite existing Fastlane files |
+| `--yes` | Less confirmation prompting |
+
+Package cache: `~/.cache/flutter-fastlane-setup/main` (override with `FLUTTER_FASTLANE_SETUP_CACHE`).
+
+## Run with npx
 
 ```sh
 cd /path/to/your_flutter_app

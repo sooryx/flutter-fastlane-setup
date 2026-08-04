@@ -9,6 +9,7 @@
     "bin",
     "lib",
     "templates",
+    "install.sh",
     "README.md"
   ],
   "engines": {
